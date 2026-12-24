@@ -244,6 +244,9 @@ public class EjbJarInfoBuilder {
             ejbJar.beans.version = beans.getVersion();
             ejbJar.beans.discoveryMode = beans.getBeanDiscoveryMode();
             ejbJar.beans.trim = beans.isTrim();
+            if (jar.isWebapp() && Boolean.parseBoolean(ejbJar.properties.getProperty("openejb.cdi.use-annotation-index"))) {
+                ejbJar.beans.classesWithoutAnnotations = FinderFactory.classesWithoutAnnotations(jar.getFinder());
+            }
             if (beans.getScan() != null) {
                 for (final Beans.Scan.Exclude exclude : beans.getScan().getExclude()) {
                     final ExclusionInfo exclusionInfo = new ExclusionInfo();

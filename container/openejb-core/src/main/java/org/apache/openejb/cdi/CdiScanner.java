@@ -306,7 +306,7 @@ public class CdiScanner implements BdaScannerService {
 
             Set<Class<?>> classes = new HashSet<>(bda.managedClasses.size());
             for (final String name : bda.managedClasses) {
-                if (information.isClassExcluded(name)) {
+                if (information.isClassExcluded(name) || (scanModeAnnotated && ejbJarInfo.beans.classesWithoutAnnotations.contains(name))) {
                     continue;
                 }
 

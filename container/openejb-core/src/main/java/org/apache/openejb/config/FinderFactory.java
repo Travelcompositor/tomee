@@ -51,6 +51,7 @@ import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.apache.openejb.util.Classes.ancestors;
 
@@ -263,6 +264,14 @@ public class FinderFactory {
 
     private static OpenEJBAnnotationFinder newFinder(final Archive archive) {
         return new OpenEJBAnnotationFinder(archive);
+    }
+
+    static Set<String> classesWithoutAnnotations(final IAnnotationFinder finder) {
+        final IAnnotationFinder delegate = finder instanceof ModuleLimitedFinder limited ? limited.getDelegate() : finder;
+        if (delegate instanceof OpenEJBAnnotationFinder index && index.getArchive() instanceof WebappAggregatedArchive archive) {
+            return index.classesWithoutAnnotations(archive);
+        }
+        return Set.of();
     }
 
     public static Map<String, String> urlByClass(final IAnnotationFinder finder) {
@@ -557,6 +566,29 @@ public class FinderFactory {
                 }
             }
             return false;
+        }
+
+        private Set<String> classesWithoutAnnotations(final WebappAggregatedArchive archive) {
+            final Set<String> seen = new HashSet<>();
+            final Set<String> plain = new HashSet<>();
+            for (final List<String> names : archive.getClassesMap().values()) {
+                for (final String name : names) {
+                    // Con varias definiciones, solo el cargador sabe cuál se va a utilizar.
+                    if (!seen.add(name)) {
+                        plain.remove(name);
+                        continue;
+                    }
+                    final ClassInfo info = classInfos.get(name);
+                    if (info != null && info.getAnnotations().isEmpty() && cannotInheritScope(info.getSuperType())) {
+                        plain.add(name);
+                    }
+                }
+            }
+            return Set.copyOf(plain);
+        }
+
+        private static boolean cannotInheritScope(final String parent) {
+            return "java.lang.Object".equals(parent) || "java.lang.Record".equals(parent) || "java.lang.Enum".equals(parent);
         }
 
         public boolean foundSomething() {
