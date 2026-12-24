@@ -30,7 +30,7 @@
   </parent>
 
   <artifactId>openejb-core</artifactId>
-  <version>10.3.0.TRAVELC.1</version>
+  <version>10.3.0.TRAVELC.2</version>
   <packaging>jar</packaging>
   <name>TomEE :: Container :: Core</name>
 

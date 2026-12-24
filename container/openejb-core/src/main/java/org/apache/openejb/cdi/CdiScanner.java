@@ -310,40 +310,27 @@ public class CdiScanner implements BdaScannerService {
                     continue;
                 }
 
-                final Class clazz = load(name, classLoader);
+                final Class<?> clazz = load(name, classLoader, scanModeAnnotated);
                 if (clazz == null) {
                     continue;
                 }
 
-                if (scanModeAnnotated) {
-                    if (isBean(clazz)) {
-                        classes.add(clazz);
-                        if (ejbJarInfo.beans.startupClasses.contains(name)) {
-                            logger.debug("Adding class " + clazz.getName()
-                                    + " from " + getLocation(clazz) + ", in module " + ejbJarInfo.moduleId
-                                    + " to startup list. Scan mode="
-                                    + information.getBeanDiscoveryMode().toString() + ". EAR webapp=" + !isNotEarWebApp);
-
-                            startupClasses.add(clazz);
-                        }
-                    }
-                } else {
+                // En un EAR no se incorporan a la aplicación web las clases de las bibliotecas del padre.
+                if (!scanModeAnnotated && filterByClassLoader) {
                     final ClassLoader loader = clazz.getClassLoader();
-                    // main case it tries to filter is ear one ie lib classes shouldn't be in webapp classes
-                    // but embedded case should still work
-                    if (!filterByClassLoader
-                            || comparator.isSame(loader)
-                            || ((loader.equals(scl) || loader == containerLoader) && isNotEarWebApp)) {
-                        classes.add(clazz);
-                        if (ejbJarInfo.beans.startupClasses.contains(name)) {
-                            logger.debug("Adding class " + clazz.getName()
-                                    + " from " + getLocation(clazz) + ", in module " + ejbJarInfo.moduleId
-                                    + " to startup list. Scan mode=" + information.getBeanDiscoveryMode().toString()
-                                    + ". EAR webapp=" + !isNotEarWebApp);
-                            
-                            startupClasses.add(clazz);
-                        }
+                    final boolean visible = comparator.isSame(loader) || (isNotEarWebApp && (loader.equals(scl) || loader == containerLoader));
+                    if (!visible) {
+                        continue;
                     }
+                }
+
+                classes.add(clazz);
+                if (ejbJarInfo.beans.startupClasses.contains(name)) {
+                    logger.debug("Adding class " + clazz.getName()
+                            + " from " + getLocation(clazz) + ", in module " + ejbJarInfo.moduleId
+                            + " to startup list. Scan mode=" + information.getBeanDiscoveryMode().toString()
+                            + ". EAR webapp=" + !isNotEarWebApp);
+                    startupClasses.add(clazz);
                 }
             }
 
@@ -386,9 +373,17 @@ public class CdiScanner implements BdaScannerService {
      * @param classLoader classloader to (try to) load it from
      * @return the loaded class if possible, or null if loading fails.
      */
-    private Class load(final String className, final ClassLoader classLoader) {
+    private Class<?> load(final String className, final ClassLoader classLoader) {
+        return load(className, classLoader, false);
+    }
+
+    private Class<?> load(final String className, final ClassLoader classLoader, final boolean annotatedOnly) {
         try {
             final Class<?> loadClass = classLoader.loadClass(className);
+            // En modo ANNOTATED solo los candidatos a bean necesitan resolver los tipos de campos y métodos.
+            if (annotatedOnly && !isBean(loadClass)) {
+                return null;
+            }
             tryToMakeItFail(loadClass);
             return loadClass;
         } catch (final ClassNotFoundException e) {
