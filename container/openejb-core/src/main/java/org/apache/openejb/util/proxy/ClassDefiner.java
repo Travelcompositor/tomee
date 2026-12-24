@@ -20,6 +20,7 @@ package org.apache.openejb.util.proxy;
 
 import org.apache.openejb.util.LogCategory;
 import org.apache.openejb.util.Logger;
+import org.apache.webbeans.proxy.OwbNormalScopeProxy;
 import org.apache.webbeans.spi.DefiningClassService;
 import org.apache.webbeans.spi.InstantiatingClassService;
 
@@ -175,11 +176,19 @@ public class ClassDefiner implements DefiningClassService, InstantiatingClassSer
 
     @Override
     public <T> Class<T> defineAndLoad(final String name, final byte[] bytecode, final Class<T> proxiedClass) {
-        return (Class<T>) defineClass(getProxyClassLoader(proxiedClass),
-                                      name,
-                                      bytecode,
-                                      proxiedClass,
-                                      proxiedClass.getProtectionDomain());
+        final ClassLoader loader = getProxyClassLoader(proxiedClass);
+        if (proxiedClass.getClassLoader() == null) {
+            // TOMEE-4603: el productor de MyFaces busca el nombre en el cargador común, pero el proxy de Map se define en el de la aplicación.
+            try {
+                final Class<?> existing = Class.forName(name, false, loader);
+                if (existing.getClassLoader() == loader && OwbNormalScopeProxy.class.isAssignableFrom(existing)) {
+                    return (Class<T>) existing.asSubclass(proxiedClass);
+                }
+            } catch (final ClassNotFoundException firstDefinition) {
+                // El primer productor necesita definir el proxy.
+            }
+        }
+        return (Class<T>) defineClass(loader, name, bytecode, proxiedClass, proxiedClass.getProtectionDomain());
     }
 
     @Override
