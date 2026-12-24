@@ -743,6 +743,10 @@ public class OpenEJBContextConfig extends ContextConfig {
     private boolean isIncluded(final File root, final File clazz) {
         final File file = canonical(root); // symb links
         File current = canonical(clazz); // symb links and windows long home names
+        // Una raíz ajena a la ruta canónica no puede coincidir con ninguno de sus antecesores.
+        if (!current.toPath().startsWith(file.toPath())) {
+            return false;
+        }
         while (current != null && current.exists()) {
             if (current.equals(file)) {
                 final File parent = current.getParentFile();
