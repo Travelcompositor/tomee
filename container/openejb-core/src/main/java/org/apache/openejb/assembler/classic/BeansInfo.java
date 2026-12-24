@@ -31,6 +31,7 @@ public class BeansInfo extends InfoObject {
     public final List<String> duplicatedAlternativeStereotypes = new ArrayList<>();
 
     public final Set<String> startupClasses = new HashSet<>();
+    public Set<String> classesWithoutAnnotations = Set.of();
 
     public String version = "1.1";
     public String discoveryMode;

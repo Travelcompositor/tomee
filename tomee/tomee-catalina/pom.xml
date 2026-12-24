@@ -28,7 +28,7 @@
 
   <modelVersion>4.0.0</modelVersion>
   <artifactId>tomee-catalina</artifactId>
-  <version>10.3.0.TRAVELC.2</version>
+  <version>10.3.0.TRAVELC.3</version>
   <packaging>jar</packaging>
   <name>TomEE :: TomEE :: Catalina</name>
   <description>This module contains the classes that will be added to the catalina class loader</description>
