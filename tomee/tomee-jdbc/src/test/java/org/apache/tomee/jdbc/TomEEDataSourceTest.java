@@ -18,8 +18,11 @@ package org.apache.tomee.jdbc;
 
 import org.apache.tomee.jdbc.TomEEDataSourceCreator.TomEEDataSource;
 import org.hsqldb.jdbc.JDBCDataSource;
+import org.hsqldb.jdbc.JDBCDriver;
 import org.junit.Test;
 
+import java.net.URL;
+import java.net.URLClassLoader;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
@@ -99,6 +102,31 @@ public class TomEEDataSourceTest {
             assertTrue(connection.isValid(1));
             ds.setMaxActive(5);
             assertEquals(2, ds.getMaxActive());
+        } finally {
+            creator.destroy(ds);
+        }
+    }
+
+    @Test
+    public void usesTheJdbcDriverVisibleToTheApplication() throws Throwable {
+        final Properties properties = properties();
+        properties.setProperty("JdbcDriver", JDBCDriver.class.getName());
+        properties.setProperty("JdbcUrl", "jdbc:hsqldb:mem:applicationDriver");
+        properties.setProperty("username", "sa");
+        properties.setProperty("password", "");
+
+        final TomEEDataSourceCreator creator = new TomEEDataSourceCreator();
+        final TomEEDataSource ds = (TomEEDataSource) creator.pool("applicationDriver", JDBCDriver.class.getName(), properties);
+        final Thread thread = Thread.currentThread();
+        final ClassLoader original = thread.getContextClassLoader();
+        final URL driverJar = JDBCDriver.class.getProtectionDomain().getCodeSource().getLocation();
+        try (URLClassLoader application = new URLClassLoader(new URL[]{driverJar}, ClassLoader.getPlatformClassLoader())) {
+            thread.setContextClassLoader(application);
+            try (Connection connection = ds.getConnection()) {
+                assertSame(application, connection.getMetaData().getClass().getClassLoader());
+            } finally {
+                thread.setContextClassLoader(original);
+            }
         } finally {
             creator.destroy(ds);
         }

@@ -282,17 +282,19 @@ public class TomEEDataSourceCreator extends PoolDataSourceCreator {
         @Override
         protected PooledConnection create(final boolean incrementCounter) {
             final PooledConnection con = super.create(incrementCounter);
-            if (getPoolProperties().getDataSource() == null) { // using driver
+            final PoolConfiguration properties = getPoolProperties();
+            final String driverClass = properties.getDriverClassName();
+            if (properties.getDataSource() == null && driverClass != null) {
                 // init driver with TCCL
                 ClassLoader cl = Thread.currentThread().getContextClassLoader();
                 if (cl == null) {
                     cl = TomEEConnectionPool.class.getClassLoader();
                 }
                 try {
-                    Reflections.set(con, "driver", Class.forName(getPoolProperties().getDriverClassName(), true, cl).newInstance());
+                    initDriver(con, driverClass, cl);
                 } catch (final ClassNotFoundException cnfe) {
                     try { // custom resource classloader
-                        Reflections.set(con, "driver", Class.forName(getPoolProperties().getDriverClassName(), true, creationLoader).newInstance());
+                        initDriver(con, driverClass, creationLoader);
                     } catch (final Exception e) {
                         // will fail later, no worry
                     }
@@ -301,6 +303,13 @@ public class TomEEDataSourceCreator extends PoolDataSourceCreator {
                 }
             }
             return con;
+        }
+
+        private static void initDriver(final PooledConnection connection, final String driverClass, final ClassLoader loader) throws ReflectiveOperationException {
+            final Object driver = Class.forName(driverClass, true, loader).getConstructor().newInstance();
+            // Tomcat 10.1.63 discards a cached driver when its recorded class differs from the configuration.
+            Reflections.set(connection, "driverClass", driverClass);
+            Reflections.set(connection, "driver", driver);
         }
     }
 
